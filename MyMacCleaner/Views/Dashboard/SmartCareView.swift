@@ -354,6 +354,6 @@ struct SmartCareView: View {
     private var clutterDetail: String {
         if store.clutterPhase != .completed { return "Large files, duplicates, and downloads" }
         let dups = store.duplicateGroups.count
-        return "\(store.largeFiles.count) large · \(dups) duplicate groups"
+        return "\(store.largeFiles.count) large · \(dups) duplicate \(dups == 1 ? "group" : "groups")"
     }
 }

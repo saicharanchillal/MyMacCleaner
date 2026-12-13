@@ -86,17 +86,19 @@ struct PerformanceView: View {
                             tint: batt < 0.2 ? .red : .green
                         )
                     }
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text("Network Throughput")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Label("\(ByteFormat.compact(from: Int64(store.monitor.networkDownBytesPerSec)))/s", systemImage: "arrow.down")
                                 .font(.callout.weight(.semibold))
                                 .monospacedDigit()
+                                .lineLimit(1)
                             Label("\(ByteFormat.compact(from: Int64(store.monitor.networkUpBytesPerSec)))/s", systemImage: "arrow.up")
                                 .font(.callout.weight(.semibold))
                                 .monospacedDigit()
+                                .lineLimit(1)
                         }
                         Text("Real-time interface activity")
                             .font(.caption2)

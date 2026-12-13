@@ -23,6 +23,8 @@
   <p>
     <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest"><strong>⬇ Download Latest DMG</strong></a>
     &nbsp;·&nbsp;
+    <a href="#screenshots">Screenshots</a>
+    &nbsp;·&nbsp;
     <a href="#features">Features</a>
     &nbsp;·&nbsp;
     <a href="#installation">Installation</a>
@@ -34,6 +36,24 @@
 ---
 
 Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with clean material fallbacks on macOS 15), plus automatic **Light &amp; Dark Mode** Dock icons that follow your macOS appearance setting.
+
+## Screenshots
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/smart-care-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/smart-care-light.png">
+    <img alt="MyMacCleaner Smart Care Dashboard" src="docs/assets/smart-care-light.png" width="100%">
+  </picture>
+</p>
+
+| Cleanup (Safety Recommendations) | Performance (Live Telemetry) |
+| :---: | :---: |
+| ![Cleanup](docs/assets/cleanup.png) | ![Performance](docs/assets/performance.png) |
+
+| Space Lens (Disk Treemap) | Smart Care (Dark Mode) |
+| :---: | :---: |
+| ![Space Lens](docs/assets/space-lens.png) | ![Smart Care Dark](docs/assets/smart-care-dark.png) |
 
 ## Installation
 
