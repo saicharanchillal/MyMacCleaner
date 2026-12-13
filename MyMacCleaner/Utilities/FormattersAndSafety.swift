@@ -270,28 +270,6 @@ nonisolated enum SafetyGuard {
         }
         return (result.success && failed.isEmpty, removed, failed, result.message)
     }
-
-    static func emptyTrashContents() -> (reclaimed: Int64, count: Int, errors: [String]) {
-        let fm = FileManager.default
-        let trashURL = fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-        guard let entries = try? fm.contentsOfDirectory(at: trashURL, includingPropertiesForKeys: nil) else {
-            return (0, 0, [])
-        }
-        var reclaimed: Int64 = 0
-        var count = 0
-        var errors: [String] = []
-        for entry in entries {
-            let size = FileSizer.size(of: entry)
-            do {
-                try fm.removeItem(at: entry)
-                reclaimed += size
-                count += 1
-            } catch {
-                errors.append("\(entry.lastPathComponent): \(error.localizedDescription)")
-            }
-        }
-        return (reclaimed, count, errors)
-    }
 }
 
 nonisolated enum FileSizer {
@@ -463,14 +441,6 @@ enum MacActions {
         end tell
         """
         _ = ShellRunner.run("/usr/bin/osascript", arguments: ["-e", script], timeout: 5)
-        #endif
-    }
-
-    static func copyToClipboard(_ text: String) {
-        #if os(macOS)
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setString(text, forType: .string)
         #endif
     }
 

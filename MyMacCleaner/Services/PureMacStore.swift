@@ -180,10 +180,6 @@ final class PureMacStore {
         allCleanupItems.filter { SafetyAdvisor.assess(cleanItem: $0).level != .safe }
     }
 
-    var smartCareReviewSelectedBytes: Int64 {
-        smartCareReviewItems.filter(\.isSelected).reduce(0) { $0 + $1.sizeBytes }
-    }
-
     var smartCareTotalReviewCount: Int {
         smartCareReviewItems.count + purgeArtifacts.count + lastCleanFailures.count
     }

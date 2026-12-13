@@ -7,9 +7,6 @@ import AppKit
 
 enum AppleStyle {
     static let cardRadius: CGFloat = 12
-    static let controlRadius: CGFloat = 8
-    static let sectionSpacing: CGFloat = 20
-    static let gridSpacing: CGFloat = 12
 }
 
 // MARK: - Liquid Glass & Native Surface Modifiers
@@ -188,42 +185,6 @@ struct SidebarSymbolIcon: View {
     }
 }
 
-// MARK: - Legacy Compatibility Wrapper (clean Apple single-tint rendering)
-
-struct ModuleIconBadge: View {
-    let systemImage: String
-    let colors: [Color]
-    var size: CGFloat = 28
-
-    var body: some View {
-        SidebarSymbolIcon(systemImage: systemImage, tint: colors.first ?? .accentColor, size: size)
-    }
-}
-
-// MARK: - Crisp Native Section Header
-
-struct ModuleHeaderView: View {
-    let module: NavigationModule
-    var trailing: AnyView? = nil
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            SidebarSymbolIcon(systemImage: module.systemImage, tint: module.primaryAccent, size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(module.rawValue)
-                    .font(.title2.weight(.semibold))
-                Text(module.subtitle)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let trailing {
-                trailing
-            }
-        }
-    }
-}
-
 // MARK: - Native Status Pill
 
 struct StatusPill: View {
@@ -314,38 +275,6 @@ struct PrecisionRingGauge: View {
             center()
         }
         .frame(width: size, height: size)
-    }
-}
-
-// MARK: - Native macOS Glass Card (Legacy alias mapped to clean Apple card)
-
-struct GlassCard<Content: View>: View {
-    var cornerRadius: CGFloat = AppleStyle.cardRadius
-    var padding: CGFloat = 14
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(padding)
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.5)
-            }
-    }
-}
-
-// MARK: - Native macOS Window Background (No AI Neon Gradients)
-
-struct ModuleAmbientBackground: View {
-    let module: NavigationModule
-
-    var body: some View {
-        Color(nsColor: .windowBackgroundColor)
-            .ignoresSafeArea()
     }
 }
 

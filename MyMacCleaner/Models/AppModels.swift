@@ -45,10 +45,6 @@ enum NavigationModule: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    static var primaryModules: [NavigationModule] {
-        [.smartCare, .cleanup, .protection, .performance, .applications, .myClutter, .spaceLens, .cloudCleanup, .myTools]
-    }
-
     /// Clean native Apple SF Symbols (System Settings / Disk Utility visual language)
     var systemImage: String {
         switch self {

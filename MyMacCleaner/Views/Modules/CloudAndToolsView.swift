@@ -313,7 +313,7 @@ struct PureMacSettingsView: View {
             }
 
             Section("About") {
-                LabeledContent("Version", value: "1.0")
+                LabeledContent("Version", value: appVersionText)
                 LabeledContent("Total Reclaimed", value: ByteFormat.string(from: store.settings.totalReclaimedAllTime))
                 LabeledContent("Full Disk Access") {
                     HStack(spacing: 8) {
@@ -352,5 +352,11 @@ struct PureMacSettingsView: View {
             hasFullDiskAccess = MacActions.checkFullDiskAccess()
         }
         #endif
+    }
+
+    private var appVersionText: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.3"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "4"
+        return "\(short) (\(build))"
     }
 }
