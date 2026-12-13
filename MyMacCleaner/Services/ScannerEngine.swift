@@ -161,6 +161,28 @@ nonisolated enum ScannerEngine {
         for (name, detail, rel, preselected) in devTargets {
             let url = home.appendingPathComponent(rel)
             guard fm.fileExists(atPath: url.path), !SafetyGuard.isIgnored(url, ignoredPaths: ignoredPaths) else { continue }
+            // Never queue the running app's own DerivedData subfolder for deletion
+            if rel == "Library/Developer/Xcode/DerivedData" && SafetyGuard.containsRunningApp(url) {
+                if let children = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) {
+                    for child in children {
+                        guard !SafetyGuard.containsRunningApp(child),
+                              !SafetyGuard.isIgnored(child, ignoredPaths: ignoredPaths) else { continue }
+                        let sz = FileSizer.size(of: child, maxEntries: 20_000)
+                        guard sz > 128 * 1024 else { continue }
+                        devItems.append(CleanItem(
+                            name: "DerivedData: \(child.lastPathComponent)",
+                            detail: detail,
+                            url: child,
+                            sizeBytes: sz,
+                            modifiedDate: FileSizer.modifiedDate(of: child),
+                            group: .devTools,
+                            isPreselected: preselected
+                        ))
+                    }
+                }
+                continue
+            }
+            guard !SafetyGuard.containsRunningApp(url) else { continue }
             let sz = FileSizer.size(of: url, maxEntries: 25_000)
             guard sz > 128 * 1024 else { continue }
             devItems.append(CleanItem(
@@ -435,13 +457,15 @@ nonisolated enum ScannerEngine {
             URL(fileURLWithPath: "/Applications"),
             home.appendingPathComponent("Applications")
         ]
-        var apps: [InstalledApp] = []
+        var discovered: [(url: URL, bundle: Bundle?, name: String, bundleID: String?, version: String)] = []
         var seenPaths = Set<String>()
 
         for dir in appDirs {
             guard let contents = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { continue }
             for item in contents where item.pathExtension == "app" {
-                guard !seenPaths.contains(item.path), !SafetyGuard.isIgnored(item, ignoredPaths: ignoredPaths) else { continue }
+                guard fm.fileExists(atPath: item.path),
+                      !seenPaths.contains(item.path),
+                      !SafetyGuard.isIgnored(item, ignoredPaths: ignoredPaths) else { continue }
                 seenPaths.insert(item.path)
 
                 let bundle = Bundle(url: item)
@@ -452,29 +476,36 @@ nonisolated enum ScannerEngine {
                 let version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
                     ?? bundle?.object(forInfoDictionaryKey: "CFBundleVersion") as? String
                     ?? "—"
-                let size = FileSizer.size(of: item, maxEntries: 15_000)
-                let lastUsed = FileSizer.lastUsedDate(of: item)
-                let arch = detectArchitecture(for: bundle)
-                let associated = findAssociatedFiles(
-                    for: plistName,
-                    bundleID: bundleID,
-                    appURL: item,
-                    executableName: bundle?.executableURL?.lastPathComponent
-                )
-
-                apps.append(InstalledApp(
-                    id: item.path,
-                    name: plistName,
-                    bundleIdentifier: bundleID,
-                    version: version,
-                    url: item,
-                    appSizeBytes: size,
-                    lastUsedDate: lastUsed,
-                    architecture: arch,
-                    isRunning: false,
-                    associatedFiles: associated
-                ))
+                discovered.append((item, bundle, plistName, bundleID, version))
             }
+        }
+
+        let allBundleIDs = Set(discovered.compactMap { $0.bundleID?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) })
+        var apps: [InstalledApp] = []
+        for entry in discovered {
+            let size = FileSizer.size(of: entry.url, maxEntries: 15_000)
+            let lastUsed = FileSizer.lastUsedDate(of: entry.url)
+            let arch = detectArchitecture(for: entry.bundle)
+            let associated = findAssociatedFiles(
+                for: entry.name,
+                bundleID: entry.bundleID,
+                appURL: entry.url,
+                executableName: entry.bundle?.executableURL?.lastPathComponent,
+                allBundleIDs: allBundleIDs
+            )
+
+            apps.append(InstalledApp(
+                id: entry.url.path,
+                name: entry.name,
+                bundleIdentifier: entry.bundleID,
+                version: entry.version,
+                url: entry.url,
+                appSizeBytes: size,
+                lastUsedDate: lastUsed,
+                architecture: arch,
+                isRunning: false,
+                associatedFiles: associated
+            ))
         }
         return apps.sorted { $0.appSizeBytes > $1.appSizeBytes }
     }
@@ -514,7 +545,8 @@ nonisolated enum ScannerEngine {
         for appName: String,
         bundleID: String?,
         appURL: URL,
-        executableName: String?
+        executableName: String?,
+        allBundleIDs: Set<String>
     ) -> [AppAssociatedFile] {
         let fm = FileManager.default
         let appBaseName = appURL.deletingPathExtension().lastPathComponent
@@ -601,10 +633,16 @@ nonisolated enum ScannerEngine {
                     return true
                 }
                 // Match privileged helpers / launch daemons like "com.vendor.app.helper"
+                // Guard against cross-matching sibling or parent apps (e.g. com.google.drivefs.shortcuts.slides -> com.google.drivefs)
                 let parts = bid.split(separator: ".")
+                let genericSubappTokens: Set<Substring> = ["shortcuts", "apps", "web", "webapp", "launcher", "helper", "agent", "tools", "suite"]
                 if parts.count >= 3 {
                     let base = parts.prefix(3).joined(separator: ".")
-                    if base.count >= 8 && (lower.hasPrefix(base + ".") || stripped == base) {
+                    let isSubappOfAnother = parts.count > 3 && (
+                        genericSubappTokens.contains(parts[3]) ||
+                        allBundleIDs.contains { $0 != bid && ($0 == base || $0.hasPrefix(base + ".")) }
+                    )
+                    if !isSubappOfAnother && base.count >= 8 && (lower.hasPrefix(base + ".") || stripped == base) {
                         return true
                     }
                 }
@@ -1087,7 +1125,7 @@ nonisolated enum ScannerEngine {
 
     // MARK: - 6. Protection (Local Heuristic Security + Browser Privacy Traces)
 
-    static func scanProtection() -> (threats: [ThreatFinding], privacy: [PrivacyTraceItem]) {
+    static func scanProtection() -> (threats: [ThreatFinding], privacy: [PrivacyTraceItem], plistCount: Int, browserLocationCount: Int) {
         let fm = FileManager.default
         var threats: [ThreatFinding] = []
         let suspiciousKeywords = ["adware", "mackeeper", "searchbar", "spigot", "conduit", "genieo", "browserhijack", "cryptominer"]
@@ -1098,9 +1136,11 @@ nonisolated enum ScannerEngine {
             ("System LaunchDaemon", URL(fileURLWithPath: "/Library/LaunchDaemons"))
         ]
 
+        var plistCount = 0
         for (category, dir) in agentDirs {
             guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { continue }
             for entry in entries where entry.pathExtension == "plist" {
+                plistCount += 1
                 let lower = entry.lastPathComponent.lowercased()
                 if let kw = suspiciousKeywords.first(where: { lower.contains($0) }) {
                     threats.append(ThreatFinding(
@@ -1157,7 +1197,7 @@ nonisolated enum ScannerEngine {
             ))
         }
 
-        return (threats, privacy.sorted { $0.sizeBytes > $1.sizeBytes })
+        return (threats, privacy.sorted { $0.sizeBytes > $1.sizeBytes }, plistCount, browserTraces.count)
     }
 
     // MARK: - 7. Login & Background Items

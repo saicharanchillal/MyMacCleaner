@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - Cloud Cleanup
 
@@ -217,6 +220,7 @@ struct PureMacSettingsView: View {
     @Bindable var store: PureMacStore
     @State private var newIgnorePath = ""
     @State private var newPurgeRoot = ""
+    @State private var hasFullDiskAccess = MacActions.checkFullDiskAccess()
 
     var body: some View {
         Form {
@@ -311,12 +315,42 @@ struct PureMacSettingsView: View {
             Section("About") {
                 LabeledContent("Version", value: "1.0")
                 LabeledContent("Total Reclaimed", value: ByteFormat.string(from: store.settings.totalReclaimedAllTime))
-                LabeledContent("Full Disk Access", value: MacActions.checkFullDiskAccess() ? "Granted" : "Limited")
-                Button("Open Full Disk Access Settings") {
-                    MacActions.openURL("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+                LabeledContent("Full Disk Access") {
+                    HStack(spacing: 8) {
+                        StatusPill(
+                            text: hasFullDiskAccess ? "Granted" : "Limited",
+                            color: hasFullDiskAccess ? .green : .orange
+                        )
+                        Button("Re-check") {
+                            hasFullDiskAccess = MacActions.checkFullDiskAccess()
+                        }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                    }
+                }
+                if !hasFullDiskAccess {
+                    Text("macOS does not auto-add apps to Full Disk Access. Click + in System Settings or drag MyMacCleaner.app from Finder into the list (especially when running from Xcode DerivedData).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 10) {
+                    Button("Open Full Disk Access Settings") {
+                        MacActions.openFullDiskAccessSettings()
+                    }
+                    Button("Reveal App in Finder") {
+                        MacActions.revealInFinder(Bundle.main.bundleURL)
+                    }
                 }
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            hasFullDiskAccess = MacActions.checkFullDiskAccess()
+        }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            hasFullDiskAccess = MacActions.checkFullDiskAccess()
+        }
+        #endif
     }
 }

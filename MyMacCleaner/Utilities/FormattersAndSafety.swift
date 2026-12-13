@@ -91,7 +91,21 @@ nonisolated enum SafetyGuard {
         }
     }
 
+    /// Returns true if `url` is the running app bundle itself or a parent directory containing it.
+    static func containsRunningApp(_ url: URL) -> Bool {
+        let target = url.standardizedFileURL.path
+        let running = Bundle.main.bundleURL.standardizedFileURL.path
+        return running == target || running.hasPrefix(target + "/")
+    }
+
     static func removeItem(at url: URL, moveToTrash: Bool) -> Result<Int64, Error> {
+        guard !containsRunningApp(url) else {
+            return .failure(NSError(
+                domain: "MyMacCleaner.SelfProtect",
+                code: 409,
+                userInfo: [NSLocalizedDescriptionKey: "Skipped because the running MyMacCleaner app is located inside this folder. Install MyMacCleaner to /Applications to clean this folder."]
+            ))
+        }
         guard !isProtected(url) else {
             return .failure(NSError(
                 domain: "MyMacCleaner.Safety",
@@ -118,17 +132,143 @@ nonisolated enum SafetyGuard {
         }
     }
 
-    /// Safely removes system-level leftovers/receipts using a single macOS administrator prompt.
-    static func removePrivilegedUninstallItems(urls: [URL]) -> (success: Bool, removed: Int, message: String) {
-        let safePaths = urls.filter { isSafeAppUninstallPath($0) }.map(\.standardizedFileURL.path)
-        guard !safePaths.isEmpty else {
-            return (true, 0, "No eligible system items")
+    /// Diagnoses why removing a path failed and identifies the exact permission needed.
+    static func classifyFailure(
+        error: Error,
+        url: URL
+    ) -> (reason: String, permissionHint: String, requiresFullDiskAccess: Bool, requiresAdmin: Bool) {
+        let nsError = error as NSError
+        let path = url.standardizedFileURL.path
+        let lowerPath = path.lowercased()
+        let rawDesc = error.localizedDescription
+        let lowerDesc = rawDesc.lowercased()
+
+        // Extract underlying POSIX error if wrapped by Cocoa
+        let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+        let posixCode: Int? = {
+            if nsError.domain == NSPOSIXErrorDomain { return nsError.code }
+            if let u = underlying, u.domain == NSPOSIXErrorDomain { return u.code }
+            return nil
+        }()
+
+        // Self-protection: never delete the currently running app bundle
+        if nsError.domain == "MyMacCleaner.SelfProtect" {
+            return (
+                reason: "Skipped because MyMacCleaner is currently running from inside this folder. Move MyMacCleaner.app to /Applications to clean all DerivedData safely.",
+                permissionHint: "Running App",
+                requiresFullDiskAccess: false,
+                requiresAdmin: false
+            )
         }
-        let quoted = safePaths.map { path in
+
+        // Safety guard block
+        if nsError.domain == "MyMacCleaner.Safety" {
+            return (
+                reason: "Blocked by safety guard because this is a protected macOS path.",
+                permissionHint: "System Protected",
+                requiresFullDiskAccess: false,
+                requiresAdmin: false
+            )
+        }
+
+        // Files in TCC / Full Disk Access–protected user locations
+        let isTCCLocation = lowerPath.contains("/library/mail")
+            || lowerPath.contains("/library/safari")
+            || lowerPath.contains("/library/messages")
+            || lowerPath.contains("/library/containers/")
+            || lowerPath.contains("/library/group containers/")
+            || lowerPath.contains("/library/caches/com.apple.")
+            || lowerPath.contains("/.trash")
+
+        if isTCCLocation && (posixCode == 1 || lowerDesc.contains("not permitted") || lowerDesc.contains("permission") || nsError.code == NSFileWriteNoPermissionError) {
+            return (
+                reason: "macOS blocked access to this protected user data folder. Grant Full Disk Access to MyMacCleaner in System Settings, then retry.",
+                permissionHint: "Full Disk Access",
+                requiresFullDiskAccess: true,
+                requiresAdmin: false
+            )
+        }
+
+        // In-use / busy file or folder
+        if posixCode == 16 || lowerDesc.contains("busy") || lowerDesc.contains("in use") || lowerDesc.contains("resource busy") {
+            return (
+                reason: "This file or folder is currently in use by a running app. Quit the app and retry.",
+                permissionHint: "App In Use",
+                requiresFullDiskAccess: false,
+                requiresAdmin: false
+            )
+        }
+
+        // System / root-owned paths needing administrator approval
+        let isSystemOwned = path.hasPrefix("/Applications/")
+            || path.hasPrefix("/Library/")
+            || path.hasPrefix("/private/var/db/receipts/")
+            || path.hasPrefix("/var/db/receipts/")
+
+        if isSystemOwned && (posixCode == 13 || posixCode == 1 || lowerDesc.contains("permission") || lowerDesc.contains("not permitted") || nsError.code == NSFileWriteNoPermissionError) {
+            return (
+                reason: "This item is owned by an administrator or system account. Approve with your Mac password to remove it.",
+                permissionHint: "Admin Approval",
+                requiresFullDiskAccess: false,
+                requiresAdmin: true
+            )
+        }
+
+        // General permission denied fallback
+        if posixCode == 1 || lowerDesc.contains("operation not permitted") {
+            return (
+                reason: "macOS denied removal (\(rawDesc)). Grant Full Disk Access or try removing with Administrator Approval.",
+                permissionHint: "Full Disk Access",
+                requiresFullDiskAccess: true,
+                requiresAdmin: true
+            )
+        }
+        if posixCode == 13 || nsError.code == NSFileWriteNoPermissionError || lowerDesc.contains("permission") {
+            return (
+                reason: "Permission denied (\(rawDesc)). You can retry with Administrator Approval or exclude this item.",
+                permissionHint: "Admin Approval",
+                requiresFullDiskAccess: false,
+                requiresAdmin: true
+            )
+        }
+
+        return (
+            reason: rawDesc,
+            permissionHint: "Couldn't Remove",
+            requiresFullDiskAccess: false,
+            requiresAdmin: !isCoreProtected(path)
+        )
+    }
+
+    /// Safely removes system-level leftovers/receipts/items using a single macOS administrator prompt,
+    /// then verifies per-path on disk which ones were actually removed.
+    static func removePrivilegedUninstallItems(urls: [URL]) -> (success: Bool, removedPaths: Set<String>, failedPaths: [String], message: String) {
+        let fm = FileManager.default
+        let existingSafe = urls
+            .filter { isSafeAppUninstallPath($0) && !containsRunningApp($0) && fm.fileExists(atPath: $0.standardizedFileURL.path) }
+            .map(\.standardizedFileURL.path)
+
+        guard !existingSafe.isEmpty else {
+            return (true, [], [], "No eligible existing items to remove")
+        }
+
+        let quoted = existingSafe.map { path in
             "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         }.joined(separator: " ")
+
+        // Run rm -rf and allow remaining items to still be processed even if one fails
         let result = MacActions.runWithAdminPrompt(shellCommand: "/bin/rm -rf -- \(quoted)")
-        return (result.success, result.success ? safePaths.count : 0, result.message)
+
+        var removed = Set<String>()
+        var failed: [String] = []
+        for path in existingSafe {
+            if !fm.fileExists(atPath: path) {
+                removed.insert(path)
+            } else {
+                failed.append(path)
+            }
+        }
+        return (result.success && failed.isEmpty, removed, failed, result.message)
     }
 
     static func emptyTrashContents() -> (reclaimed: Int64, count: Int, errors: [String]) {
@@ -264,6 +404,10 @@ enum MacActions {
             NSWorkspace.shared.open(url)
         }
         #endif
+    }
+
+    static func openFullDiskAccessSettings() {
+        openURL("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
     }
 
     static func openApp(at path: String) {

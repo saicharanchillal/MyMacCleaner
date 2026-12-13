@@ -49,13 +49,55 @@ struct ProtectionView: View {
     private var securityTab: some View {
         VStack(spacing: 0) {
             if store.threatFindings.isEmpty {
-                NativeEmptyStateView(
-                    systemImage: "checkmark.shield",
-                    title: "No Suspicious Items Found",
-                    message: "Heuristic inspection of LaunchAgents and LaunchDaemons found nothing requiring review.",
-                    buttonTitle: "Scan Again",
-                    action: { Task { await store.scanProtection() } }
-                )
+                VStack(spacing: 20) {
+                    Spacer()
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 46))
+                        .foregroundStyle(.green)
+
+                    VStack(spacing: 6) {
+                        Text("No Suspicious Items Found")
+                            .font(.title2.weight(.semibold))
+                        Text("Heuristic inspection of LaunchAgents and LaunchDaemons found nothing requiring review.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 420)
+                    }
+
+                    if let scanDate = store.protectionLastScanDate {
+                        let fdaOK = MacActions.checkFullDiskAccess()
+                        HStack(spacing: 16) {
+                            Label("\(store.protectionScannedPlistCount) startup items checked", systemImage: "checklist")
+                            Label("\(store.protectionCheckedBrowsers) browser locations", systemImage: "globe")
+                            Label(
+                                fdaOK ? "Full Disk Access: On" : "Full Disk Access: Limited",
+                                systemImage: fdaOK ? "lock.open.fill" : "lock.fill"
+                            )
+                            .foregroundStyle(fdaOK ? Color.green : Color.orange)
+                        }
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .appleGlassSurface(cornerRadius: 12)
+
+                        Text("Last scanned \(ByteFormat.relativeDate(scanDate))")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Button {
+                        Task { await store.scanProtection() }
+                    } label: {
+                        Label("Scan Again", systemImage: "arrow.clockwise")
+                    }
+                    .appleGlassButton(prominent: true)
+                    .controlSize(.large)
+                    Spacer()
+                }
+                .padding(28)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(store.threatFindings) { item in

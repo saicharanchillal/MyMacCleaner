@@ -276,33 +276,72 @@ enum PhotosDuplicateEngine {
         return hash
     }
 
-    /// Loads a display thumbnail for a PhotoKit asset asynchronously.
+    nonisolated private static let thumbnailManager = PHCachingImageManager()
+
+    /// Thread-safe box to cancel an in-flight PhotoKit request and resume a continuation at most once.
+    nonisolated private final class ThumbnailRequestToken: @unchecked Sendable {
+        private let lock = NSLock()
+        private var requestID: PHImageRequestID = PHInvalidImageRequestID
+        private var resumed = false
+
+        func setRequestID(_ id: PHImageRequestID) {
+            lock.lock()
+            requestID = id
+            lock.unlock()
+        }
+
+        func cancel() {
+            lock.lock()
+            let id = requestID
+            requestID = PHInvalidImageRequestID
+            lock.unlock()
+            if id != PHInvalidImageRequestID {
+                PhotosDuplicateEngine.thumbnailManager.cancelImageRequest(id)
+            }
+        }
+
+        func tryResume(_ continuation: CheckedContinuation<NSImage?, Never>, with image: NSImage?) {
+            lock.lock()
+            let shouldResume = !resumed
+            resumed = true
+            requestID = PHInvalidImageRequestID
+            lock.unlock()
+            if shouldResume {
+                continuation.resume(returning: image)
+            }
+        }
+    }
+
+    /// Loads a display thumbnail for a PhotoKit asset asynchronously and cancels cleanly on scroll-away.
     static func fetchThumbnail(localIdentifier: String, size: CGSize) async -> NSImage? {
-        await withCheckedContinuation { continuation in
-            let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil)
-            guard let asset = fetched.firstObject else {
-                continuation.resume(returning: nil)
-                return
-            }
-            let opts = PHImageRequestOptions()
-            opts.deliveryMode = .opportunistic
-            opts.resizeMode = .fast
-            opts.isNetworkAccessAllowed = true
-            var didResume = false
-            PHImageManager.default().requestImage(
-                for: asset,
-                targetSize: size,
-                contentMode: .aspectFill,
-                options: opts
-            ) { image, info in
-                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-                let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
-                let hasError = info?[PHImageErrorKey] != nil
-                if !didResume && (!isDegraded || isCancelled || hasError) {
-                    didResume = true
-                    continuation.resume(returning: image)
+        let token = ThumbnailRequestToken()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    token.tryResume(continuation, with: nil)
+                    return
                 }
+                let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil)
+                guard let asset = fetched.firstObject else {
+                    token.tryResume(continuation, with: nil)
+                    return
+                }
+                let opts = PHImageRequestOptions()
+                opts.deliveryMode = .highQualityFormat
+                opts.resizeMode = .fast
+                opts.isNetworkAccessAllowed = true
+                let reqID = thumbnailManager.requestImage(
+                    for: asset,
+                    targetSize: size,
+                    contentMode: .aspectFill,
+                    options: opts
+                ) { image, _ in
+                    token.tryResume(continuation, with: image)
+                }
+                token.setRequestID(reqID)
             }
+        } onCancel: {
+            token.cancel()
         }
     }
     #endif

@@ -9,12 +9,37 @@ struct ContentView: View {
                 SidebarView(store: store)
                     .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 270)
             } detail: {
-                detailContent
-                    .id(store.selectedModule)
-                    .transition(.opacity)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(nsColor: .windowBackgroundColor))
-                    .animation(.easeOut(duration: 0.16), value: store.selectedModule)
+                ZStack {
+                    detailContent
+                        .id(store.selectedModule)
+                        .transition(.opacity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .animation(.easeOut(duration: 0.16), value: store.selectedModule)
+
+                    // Native Liquid Glass toast feedback banner centered over the detail pane
+                    if let message = store.toastMessage {
+                        VStack {
+                            HStack(spacing: 8) {
+                                Image(systemName: store.toastStyle.systemImage)
+                                    .foregroundStyle(store.toastStyle.color)
+                                Text(message)
+                                    .font(.callout.weight(.medium))
+                                    .lineLimit(2)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 9)
+                            .appleGlassCapsule()
+                            .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+                            .padding(.top, 10)
+                            .padding(.horizontal, 24)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                            Spacer()
+                        }
+                        .allowsHitTesting(false)
+                        .animation(.snappy(duration: 0.28), value: store.toastMessage)
+                    }
+                }
             }
             .navigationSplitViewStyle(.balanced)
             .navigationTitle(store.selectedModule.rawValue)
@@ -25,27 +50,6 @@ struct ContentView: View {
                 ToolbarItem(placement: .primaryAction) {
                     toolbarActionButton
                 }
-            }
-
-            // Native Liquid Glass toast feedback banner
-            if let message = store.toastMessage {
-                VStack {
-                    Spacer()
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                        Text(message)
-                            .font(.callout.weight(.medium))
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .appleGlassCapsule()
-                    .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
-                    .padding(.bottom, 20)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                .allowsHitTesting(false)
-                .animation(.snappy(duration: 0.28), value: store.toastMessage)
             }
 
             // Clean Display Mode overlay

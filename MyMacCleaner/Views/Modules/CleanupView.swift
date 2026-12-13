@@ -220,6 +220,41 @@ struct CleanupView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
 
+                        if !store.lastCleanFailures.isEmpty {
+                            HStack(spacing: 10) {
+                                Image(systemName: "lock.shield.fill")
+                                    .foregroundStyle(.orange)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(store.lastCleanFailures.count) \(store.lastCleanFailures.count == 1 ? "item" : "items") skipped due to permissions")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.orange)
+                                    Text(store.lastCleanFailures.prefix(2).map { "\($0.name) (\($0.permissionHint))" }.joined(separator: ", "))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button("Review & Fix") {
+                                    store.smartCareStep = .review
+                                    store.selectedModule = .smartCare
+                                }
+                                .appleGlassButton(prominent: false)
+                                .controlSize(.small)
+                                if store.lastCleanFailures.contains(where: \.requiresFullDiskAccess) {
+                                    Button("Full Disk Access") {
+                                        MacActions.openFullDiskAccessSettings()
+                                    }
+                                    .appleGlassButton(prominent: false)
+                                    .controlSize(.small)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .appleGlassSurface(cornerRadius: 10, tint: .orange.opacity(0.10))
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
+                        }
+
                         Divider()
 
                         if filteredItems.isEmpty {

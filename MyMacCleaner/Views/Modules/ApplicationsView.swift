@@ -50,8 +50,10 @@ struct ApplicationsView: View {
         .task {
             if store.appsPhase == .idle {
                 await store.scanApplications()
+            } else {
+                store.pruneMissingInstalledApps()
             }
-            if selectedAppID == nil {
+            if selectedAppID == nil || !store.installedApps.contains(where: { $0.id == selectedAppID }) {
                 selectedAppID = store.installedApps.first?.id
             }
         }

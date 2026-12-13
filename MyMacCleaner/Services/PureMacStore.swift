@@ -9,10 +9,15 @@ final class PureMacStore {
 
     var selectedModule: NavigationModule = .smartCare
     var toastMessage: String?
+    var toastStyle: ToastStyle = .success
     var isKeyboardLockActive: Bool = false
 
     // Smart Care
     var smartCarePhase: ScanPhase = .idle
+    var smartCareStep: SmartCareStep = .overview
+    var smartCareCleanProgress: SmartCareCleanProgress? = nil
+    var lastCleanFailures: [CleanFailureItem] = []
+    var lastCleanedSummary: (bytes: Int64, count: Int, skipped: Int)? = nil
 
     // Cleanup & Project Purge
     var cleanupPhase: ScanPhase = .idle
@@ -26,6 +31,9 @@ final class PureMacStore {
     var protectionPhase: ScanPhase = .idle
     var threatFindings: [ThreatFinding] = []
     var privacyTraces: [PrivacyTraceItem] = []
+    var protectionScannedPlistCount: Int = 0
+    var protectionCheckedBrowsers: Int = 0
+    var protectionLastScanDate: Date? = nil
 
     // Performance
     var maintenanceTasks: [MaintenanceTaskItem] = [
@@ -156,6 +164,30 @@ final class PureMacStore {
         cleanupCategories.first { $0.kind == .aiJunk }?.items ?? []
     }
 
+    var allCleanupItems: [CleanItem] {
+        cleanupCategories.flatMap(\.items)
+    }
+
+    var smartCareSelectedSafeItems: [CleanItem] {
+        allCleanupItems.filter { $0.isSelected && SafetyAdvisor.assess(cleanItem: $0).level == .safe }
+    }
+
+    var smartCareSelectedSafeBytes: Int64 {
+        smartCareSelectedSafeItems.reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var smartCareReviewItems: [CleanItem] {
+        allCleanupItems.filter { SafetyAdvisor.assess(cleanItem: $0).level != .safe }
+    }
+
+    var smartCareReviewSelectedBytes: Int64 {
+        smartCareReviewItems.filter(\.isSelected).reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    var smartCareTotalReviewCount: Int {
+        smartCareReviewItems.count + purgeArtifacts.count + lastCleanFailures.count
+    }
+
     var smartCareReclaimableBytes: Int64 {
         cleanupSelectedBytes + purgeSelectedBytes + duplicateGroups.reduce(0) { $0 + $1.reclaimableBytes }
     }
@@ -168,10 +200,12 @@ final class PureMacStore {
         cliInstalledPath = ShellRunner.findExecutable(named: "mymaccleaner") ?? ShellRunner.findExecutable(named: "mmc")
     }
 
-    func showToast(_ message: String) {
+    func showToast(_ message: String, style: ToastStyle = .success) {
+        toastStyle = style
         toastMessage = message
+        let delay: Double = (style == .success) ? 3.2 : 4.8
         Task {
-            try? await Task.sleep(for: .seconds(3.2))
+            try? await Task.sleep(for: .seconds(delay))
             if self.toastMessage == message {
                 self.toastMessage = nil
             }
@@ -182,6 +216,10 @@ final class PureMacStore {
 
     func runSmartCareScan() async {
         guard !smartCarePhase.isBusy else { return }
+        smartCareStep = .overview
+        lastCleanFailures = []
+        lastCleanedSummary = nil
+        smartCareCleanProgress = nil
         smartCarePhase = .scanning(progress: 0.08, status: "Scanning system, developer & AI caches…")
         let ignored = settings.ignoredPaths
         let purgeRoots = ScannerEngine.defaultPurgeRoots(customRoots: settings.customPurgeRoots)
@@ -207,6 +245,9 @@ final class PureMacStore {
         }.value
         threatFindings = protResult.threats
         privacyTraces = protResult.privacy
+        protectionScannedPlistCount = protResult.plistCount
+        protectionCheckedBrowsers = protResult.browserLocationCount
+        protectionLastScanDate = Date()
         protectionPhase = .completed
 
         smartCarePhase = .scanning(progress: 0.68, status: "Inspecting apps & startup items…")
@@ -261,55 +302,220 @@ final class PureMacStore {
         cleanupPhase = .completed
     }
 
-    func executeCleanup() async {
-        let selectedItems = cleanupCategories.flatMap { $0.items.filter(\.isSelected) }
+    func executeCleanup(fromSmartCare: Bool = false, itemsOverride: [CleanItem]? = nil) async {
+        let selectedItems = itemsOverride ?? cleanupCategories.flatMap { $0.items.filter(\.isSelected) }
         guard !selectedItems.isEmpty else { return }
-        cleanupPhase = .cleaning(progress: 0.1, status: "Cleaning \(selectedItems.count) items…")
 
+        let totalCount = selectedItems.count
         let moveToTrash = settings.moveToTrashByDefault
-        let result = await Task.detached(priority: .userInitiated) { () -> (Int64, Int, Set<String>, [String]) in
-            var reclaimed: Int64 = 0
-            var count = 0
-            var removedIDs = Set<String>()
-            var errors: [String] = []
+        var progressState = SmartCareCleanProgress(totalCount: totalCount)
 
-            for item in selectedItems {
-                if item.group == .trashBins {
-                    let res = SafetyGuard.removeItem(at: item.url, moveToTrash: false)
-                    switch res {
-                    case .success(let bytes):
-                        reclaimed += bytes
-                        count += 1
-                        removedIDs.insert(item.id)
-                    case .failure(let err):
-                        errors.append(err.localizedDescription)
-                    }
-                } else {
-                    let res = SafetyGuard.removeItem(at: item.url, moveToTrash: moveToTrash)
-                    switch res {
-                    case .success(let bytes):
-                        reclaimed += bytes
-                        count += 1
-                        removedIDs.insert(item.id)
-                    case .failure(let err):
-                        errors.append(err.localizedDescription)
-                    }
-                }
+        if fromSmartCare {
+            withAnimation(.snappy(duration: 0.28)) {
+                smartCareStep = .cleaning
             }
-            return (reclaimed, count, removedIDs, errors)
-        }.value
+            smartCareCleanProgress = progressState
+            smartCarePhase = .cleaning(progress: 0.02, status: "Preparing cleanup…")
+        }
+        cleanupPhase = .cleaning(progress: 0.02, status: "Cleaning \(totalCount) \(totalCount == 1 ? "item" : "items")…")
 
+        var reclaimed: Int64 = 0
+        var cleanedCount = 0
+        var removedIDs = Set<String>()
+        var failures: [CleanFailureItem] = []
+
+        for (index, item) in selectedItems.enumerated() {
+            progressState.currentItemName = item.name
+            progressState.currentItemPath = item.url.path
+            progressState.currentItemSizeBytes = item.sizeBytes
+            if fromSmartCare {
+                smartCareCleanProgress = progressState
+            }
+
+            let stepStart = Date()
+            let shouldTrash = (item.group == .trashBins) ? false : moveToTrash
+            let outcome = await Task.detached(priority: .userInitiated) {
+                SafetyGuard.removeItem(at: item.url, moveToTrash: shouldTrash)
+            }.value
+
+            switch outcome {
+            case .success(let bytes):
+                let actualBytes = max(bytes, 0)
+                reclaimed += actualBytes
+                cleanedCount += 1
+                removedIDs.insert(item.id)
+                progressState.cleanedCount = cleanedCount
+                progressState.cleanedBytes = reclaimed
+                progressState.recentlyCleaned.insert(item.name, at: 0)
+                if progressState.recentlyCleaned.count > 6 {
+                    progressState.recentlyCleaned.removeLast()
+                }
+            case .failure(let err):
+                let info = SafetyGuard.classifyFailure(error: err, url: item.url)
+                failures.append(CleanFailureItem(
+                    id: item.url.path,
+                    name: item.name,
+                    url: item.url,
+                    sizeBytes: item.sizeBytes,
+                    reason: info.reason,
+                    permissionHint: info.permissionHint,
+                    requiresFullDiskAccess: info.requiresFullDiskAccess,
+                    requiresAdmin: info.requiresAdmin
+                ))
+                progressState.skippedCount = failures.count
+            }
+
+            progressState.processedCount = index + 1
+            let frac = progressState.fraction
+            cleanupPhase = .cleaning(progress: frac, status: "Cleaning \(item.name)… (\(index + 1)/\(totalCount))")
+            if fromSmartCare {
+                smartCareCleanProgress = progressState
+                smartCarePhase = .cleaning(progress: frac, status: "Cleaned \(ByteFormat.compact(from: reclaimed)) · \(index + 1) of \(totalCount)")
+            }
+
+            // Gentle pacing when items finish instantly so the cleaning animation stays legible
+            let elapsed = Date().timeIntervalSince(stepStart)
+            if totalCount <= 40 && elapsed < 0.065 {
+                let waitMs = Int((0.065 - elapsed) * 1000)
+                try? await Task.sleep(for: .milliseconds(max(20, waitMs)))
+            }
+        }
+
+        // Remove cleaned items from category lists
         for i in cleanupCategories.indices {
-            cleanupCategories[i].items.removeAll { result.2.contains($0.id) }
+            cleanupCategories[i].items.removeAll { removedIDs.contains($0.id) }
         }
-        settings.totalReclaimedAllTime += result.0
-        cleanupPhase = .cleaned(reclaimedBytes: result.0, itemCount: result.1)
+
+        // Keep any newly classified failures (replace old failure if retried/cleaned)
+        let attemptedIDs = Set(selectedItems.map(\.id))
+        lastCleanFailures.removeAll { attemptedIDs.contains($0.id) }
+        lastCleanFailures.append(contentsOf: failures)
+
+        settings.totalReclaimedAllTime += reclaimed
+        lastCleanedSummary = (reclaimed, cleanedCount, failures.count)
+        cleanupPhase = .cleaned(reclaimedBytes: reclaimed, itemCount: cleanedCount)
         monitor.sample()
-        if result.3.isEmpty {
-            showToast("Cleaned \(ByteFormat.string(from: result.0)) (\(result.1) items)")
-        } else {
-            showToast("Cleaned \(result.1) items (\(result.3.count) skipped due to permissions)")
+
+        if fromSmartCare {
+            smartCarePhase = .cleaned(reclaimedBytes: reclaimed, itemCount: cleanedCount)
+            let hasReviewOrFailures = !lastCleanFailures.isEmpty || !smartCareReviewItems.isEmpty || !purgeArtifacts.isEmpty
+            withAnimation(.snappy(duration: 0.32)) {
+                smartCareStep = hasReviewOrFailures ? .review : .done
+            }
         }
+
+        // Avoid stacking a redundant toast on top of Smart Care's Review / Done screens
+        if !fromSmartCare {
+            if failures.isEmpty {
+                showToast(
+                    "Cleaned \(ByteFormat.string(from: reclaimed)) (\(cleanedCount) \(cleanedCount == 1 ? "item" : "items"))",
+                    style: .success
+                )
+            } else {
+                let firstHint = failures.first?.permissionHint ?? "permission"
+                let extra = failures.count == 1 ? "needs \(firstHint)" : "\(failures.count) need review/permissions"
+                showToast(
+                    "Cleaned \(cleanedCount) \(cleanedCount == 1 ? "item" : "items") · \(failures.first?.name ?? "Item") \(extra)",
+                    style: .warning
+                )
+            }
+        }
+    }
+
+    func retryCleanFailure(_ failure: CleanFailureItem, withAdmin: Bool) async {
+        let moveToTrash = settings.moveToTrashByDefault
+        if withAdmin {
+            let res = await Task.detached(priority: .userInitiated) {
+                SafetyGuard.removePrivilegedUninstallItems(urls: [failure.url])
+            }.value
+            let stdPath = failure.url.standardizedFileURL.path
+            if res.removedPaths.contains(stdPath) || !FileManager.default.fileExists(atPath: stdPath) {
+                lastCleanFailures.removeAll { $0.id == failure.id }
+                for i in cleanupCategories.indices {
+                    cleanupCategories[i].items.removeAll { $0.id == failure.id }
+                }
+                settings.totalReclaimedAllTime += failure.sizeBytes
+                monitor.sample()
+                showToast("Removed \(failure.name) (\(ByteFormat.compact(from: failure.sizeBytes)))", style: .success)
+            } else {
+                showToast("Could not remove \(failure.name): \(res.message)", style: .warning)
+            }
+        } else {
+            let res = await Task.detached(priority: .userInitiated) {
+                SafetyGuard.removeItem(at: failure.url, moveToTrash: moveToTrash)
+            }.value
+            switch res {
+            case .success(let bytes):
+                lastCleanFailures.removeAll { $0.id == failure.id }
+                for i in cleanupCategories.indices {
+                    cleanupCategories[i].items.removeAll { $0.id == failure.id }
+                }
+                settings.totalReclaimedAllTime += max(bytes, 0)
+                monitor.sample()
+                showToast("Removed \(failure.name) (\(ByteFormat.compact(from: max(bytes, 0))))", style: .success)
+            case .failure(let err):
+                let info = SafetyGuard.classifyFailure(error: err, url: failure.url)
+                if let idx = lastCleanFailures.firstIndex(where: { $0.id == failure.id }) {
+                    lastCleanFailures[idx] = CleanFailureItem(
+                        id: failure.id,
+                        name: failure.name,
+                        url: failure.url,
+                        sizeBytes: failure.sizeBytes,
+                        reason: info.reason,
+                        permissionHint: info.permissionHint,
+                        requiresFullDiskAccess: info.requiresFullDiskAccess,
+                        requiresAdmin: info.requiresAdmin
+                    )
+                }
+                showToast("\(failure.name) still blocked — \(info.permissionHint)", style: .warning)
+            }
+        }
+    }
+
+    func excludeCleanPath(_ path: String, displayName: String? = nil) {
+        settings.addIgnoredPath(path)
+        for i in cleanupCategories.indices {
+            cleanupCategories[i].items.removeAll { $0.url.path == path || $0.id == path }
+        }
+        lastCleanFailures.removeAll { $0.url.path == path || $0.id == path }
+        purgeArtifacts.removeAll { $0.artifactURL.path == path || $0.id == path }
+        showToast("Excluded \(displayName ?? URL(fileURLWithPath: path).lastPathComponent) from cleaning", style: .success)
+    }
+
+    func setCleanItemSelection(id: String, isSelected: Bool) {
+        for i in cleanupCategories.indices {
+            if let j = cleanupCategories[i].items.firstIndex(where: { $0.id == id }) {
+                cleanupCategories[i].items[j].isSelected = isSelected
+                return
+            }
+        }
+    }
+
+    func setPurgeArtifactSelection(id: String, isSelected: Bool) {
+        if let idx = purgeArtifacts.firstIndex(where: { $0.id == id }) {
+            purgeArtifacts[idx].isSelected = isSelected
+        }
+    }
+
+    func executeSmartCareApproved(cleanItems: [CleanItem], purgeItems: [PurgeArtifact]) async {
+        // Combine approved review items and approved project artifacts into one animated pass
+        var combined = cleanItems
+        for artifact in purgeItems {
+            combined.append(CleanItem(
+                name: "\(artifact.projectName) / \(artifact.artifactName)",
+                detail: "Project build artifact (\(artifact.ageDays)d old)",
+                url: artifact.artifactURL,
+                sizeBytes: artifact.sizeBytes,
+                modifiedDate: artifact.lastModified,
+                group: .devTools,
+                isPreselected: true
+            ))
+        }
+        guard !combined.isEmpty else { return }
+        await executeCleanup(fromSmartCare: true, itemsOverride: combined)
+        // Remove any purge artifacts whose paths no longer exist on disk
+        let fm = FileManager.default
+        purgeArtifacts.removeAll { !fm.fileExists(atPath: $0.artifactURL.path) }
     }
 
     func scanPurge(customRoot: URL? = nil) async {
@@ -361,13 +567,33 @@ final class PureMacStore {
     // MARK: - Protection
 
     func scanProtection() async {
-        protectionPhase = .scanning(progress: 0.4, status: "Checking LaunchAgents, Daemons & privacy traces…")
+        guard !protectionPhase.isBusy else { return }
+        let start = Date()
+        protectionPhase = .scanning(progress: 0.25, status: "Inspecting LaunchAgents & LaunchDaemons…")
         let result = await Task.detached(priority: .userInitiated) {
             ScannerEngine.scanProtection()
         }.value
+
+        protectionPhase = .scanning(progress: 0.72, status: "Checking \(result.plistCount) startup items & \(result.browserLocationCount) browser locations…")
+        let elapsed = Date().timeIntervalSince(start)
+        if elapsed < 0.55 {
+            let waitMs = Int((0.55 - elapsed) * 1000)
+            try? await Task.sleep(for: .milliseconds(max(120, waitMs)))
+        }
+
         threatFindings = result.threats
         privacyTraces = result.privacy
+        protectionScannedPlistCount = result.plistCount
+        protectionCheckedBrowsers = result.browserLocationCount
+        protectionLastScanDate = Date()
         protectionPhase = .completed
+
+        let threatWord = result.threats.count == 1 ? "threat" : "threats"
+        let traceWord = result.privacy.count == 1 ? "trace" : "traces"
+        showToast(
+            "Security scan complete — \(result.plistCount) startup items checked, \(result.threats.count) \(threatWord), \(result.privacy.count) browser \(traceWord)",
+            style: result.threats.isEmpty ? .success : .warning
+        )
     }
 
     func removeSelectedPrivacyTraces() async {
@@ -507,6 +733,11 @@ final class PureMacStore {
         appsPhase = .completed
     }
 
+    func pruneMissingInstalledApps() {
+        let fm = FileManager.default
+        installedApps.removeAll { !fm.fileExists(atPath: $0.url.path) }
+    }
+
     func uninstallApp(_ app: InstalledApp) async {
         // Gracefully quit running app before removing its bundle & files
         if MacActions.isAppRunning(bundleID: app.bundleIdentifier, url: app.url) {
@@ -516,18 +747,24 @@ final class PureMacStore {
 
         let moveToTrash = settings.moveToTrashByDefault
         let selectedSupport = app.associatedFiles.filter(\.isSelected)
-        let res = await Task.detached(priority: .userInitiated) { () -> (Int64, Int, Bool, [URL]) in
+        let res = await Task.detached(priority: .userInitiated) { () -> (Int64, Int, Bool, [URL], [String]) in
             var bytes: Int64 = 0
             var removed = 0
             var appRemoved = false
             var privilegedNeeded: [URL] = []
+            var notes: [String] = []
 
-            if case .success(let sz) = SafetyGuard.removeItem(at: app.url, moveToTrash: moveToTrash) {
+            switch SafetyGuard.removeItem(at: app.url, moveToTrash: moveToTrash) {
+            case .success(let sz):
                 bytes += sz
                 removed += 1
                 appRemoved = true
-            } else if SafetyGuard.isSafeAppUninstallPath(app.url) {
-                privilegedNeeded.append(app.url)
+            case .failure(let err):
+                if SafetyGuard.isSafeAppUninstallPath(app.url) {
+                    privilegedNeeded.append(app.url)
+                } else {
+                    notes.append(err.localizedDescription)
+                }
             }
 
             for f in selectedSupport {
@@ -535,41 +772,67 @@ final class PureMacStore {
                     privilegedNeeded.append(f.url)
                     continue
                 }
-                if case .success(let sz) = SafetyGuard.removeItem(at: f.url, moveToTrash: moveToTrash) {
+                switch SafetyGuard.removeItem(at: f.url, moveToTrash: moveToTrash) {
+                case .success(let sz):
                     bytes += sz
                     removed += 1
-                } else if SafetyGuard.isSafeAppUninstallPath(f.url) {
-                    privilegedNeeded.append(f.url)
+                case .failure(let err):
+                    if SafetyGuard.isSafeAppUninstallPath(f.url) {
+                        privilegedNeeded.append(f.url)
+                    } else {
+                        notes.append("\(f.url.lastPathComponent): \(err.localizedDescription)")
+                    }
                 }
             }
-            return (bytes, removed, appRemoved, privilegedNeeded)
+            return (bytes, removed, appRemoved, privilegedNeeded, notes)
         }.value
 
         var totalBytes = res.0
         var totalRemoved = res.1
-        var appGone = res.2
+        var adminMessage: String? = nil
+        var skippedSupportCount = 0
 
         if !res.3.isEmpty {
             let elevated = await Task.detached(priority: .userInitiated) {
                 SafetyGuard.removePrivilegedUninstallItems(urls: res.3)
             }.value
-            if elevated.success {
-                totalRemoved += elevated.removed
-                if res.3.contains(app.url) { appGone = true }
-                totalBytes += selectedSupport.filter { res.3.contains($0.url) }.reduce(0) { $0 + $1.sizeBytes }
-                if !res.2 && res.3.contains(app.url) {
-                    totalBytes += app.appSizeBytes
-                }
+            totalRemoved += elevated.removedPaths.count
+            let appStdPath = app.url.standardizedFileURL.path
+            if !res.2 && elevated.removedPaths.contains(appStdPath) {
+                totalBytes += app.appSizeBytes
+            }
+            totalBytes += selectedSupport
+                .filter { elevated.removedPaths.contains($0.url.standardizedFileURL.path) }
+                .reduce(0) { $0 + $1.sizeBytes }
+            skippedSupportCount = elevated.failedPaths.filter { $0 != appStdPath }.count
+            if !elevated.success {
+                adminMessage = elevated.message
             }
         }
 
-        if appGone {
-            installedApps.removeAll { $0.id == app.id }
+        // Always trust ground truth on disk so stale apps never remain listed after removal
+        let appStillExists = FileManager.default.fileExists(atPath: app.url.path)
+        pruneMissingInstalledApps()
+
+        if !appStillExists {
+            installedApps.removeAll { $0.id == app.id || $0.url.standardizedFileURL.path == app.url.standardizedFileURL.path }
             settings.totalReclaimedAllTime += totalBytes
             let supportCount = max(0, totalRemoved - 1)
-            showToast("Uninstalled \(app.name) and \(supportCount) associated file(s) (\(ByteFormat.string(from: totalBytes)))")
+            let fileWord = supportCount == 1 ? "file" : "files"
+            if skippedSupportCount > 0 {
+                showToast(
+                    "Uninstalled \(app.name) (\(skippedSupportCount) protected \(skippedSupportCount == 1 ? "file" : "files") skipped)",
+                    style: .warning
+                )
+            } else {
+                showToast(
+                    "Uninstalled \(app.name) and \(supportCount) associated \(fileWord) (\(ByteFormat.string(from: totalBytes)))",
+                    style: .success
+                )
+            }
         } else {
-            showToast("Could not uninstall \(app.name) — check permissions or close the app first")
+            let detail = adminMessage ?? res.4.first ?? "check permissions or close the app first"
+            showToast("Could not uninstall \(app.name) — \(detail)", style: .error)
         }
     }
 
@@ -610,11 +873,9 @@ final class PureMacStore {
             let elevated = await Task.detached(priority: .userInitiated) {
                 SafetyGuard.removePrivilegedUninstallItems(urls: res.2)
             }.value
-            if elevated.success {
-                for f in selectedSupport where res.2.contains(f.url) {
-                    removedIDs.insert(f.id)
-                    totalBytes += f.sizeBytes
-                }
+            for f in selectedSupport where elevated.removedPaths.contains(f.url.standardizedFileURL.path) {
+                removedIDs.insert(f.id)
+                totalBytes += f.sizeBytes
             }
         }
 
@@ -804,6 +1065,12 @@ final class PureMacStore {
                 photoDuplicateGroups[g].items[i].isSelected = false
             }
         }
+    }
+
+    func togglePhotoDuplicateSelection(groupID: String, photoID: String) {
+        guard let g = photoDuplicateGroups.firstIndex(where: { $0.id == groupID }),
+              let i = photoDuplicateGroups[g].items.firstIndex(where: { $0.id == photoID }) else { return }
+        photoDuplicateGroups[g].items[i].isSelected.toggle()
     }
 
     func deleteSelectedPhotoDuplicates() async {

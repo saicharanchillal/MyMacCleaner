@@ -435,45 +435,33 @@ struct MyClutterView: View {
                     }
                 )
             } else {
-                let visibleGroupIDs = Set(store.photoDuplicateGroups.filter { group in
+                let visibleGroups = store.photoDuplicateGroups.filter { group in
                     switch photoMatchFilter {
                     case .all: return true
                     case .exact: return group.isExactMatch
                     case .similar: return !group.isExactMatch
                     }
-                }.map(\.id))
+                }
 
-                List {
-                    ForEach($store.photoDuplicateGroups) { $group in
-                        if visibleGroupIDs.contains(group.id) {
-                            Section {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 12) {
-                                        ForEach($group.items) { $photo in
-                                            photoDuplicateCard(photo: $photo)
-                                        }
-                                    }
-                                    .padding(.vertical, 6)
-                                }
-                            } header: {
-                                HStack(spacing: 8) {
-                                    StatusPill(
-                                        text: group.isExactMatch ? "Exact Match" : "Similar",
-                                        color: group.isExactMatch ? .red : .orange
-                                    )
-                                    Text("\(group.items.count) photos")
-                                        .font(.caption.weight(.semibold))
-                                    if group.allSelected {
-                                        StatusPill(text: "All copies selected", color: .orange)
-                                    } else {
-                                        StatusPill(text: "Best kept", color: .green)
-                                    }
-                                }
+                if visibleGroups.isEmpty {
+                    NativeEmptyStateView(
+                        systemImage: "photo.stack",
+                        title: photoMatchFilter == .exact ? "No Exact Matches" : "No Similar Photos",
+                        message: "Try switching the match filter to All to view all duplicate groups."
+                    )
+                } else {
+                    // Single vertical ScrollView + LazyVStack with wrapping LazyVGrid (no nested horizontal ScrollView stealing wheel events)
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 18) {
+                            ForEach(visibleGroups) { group in
+                                photoDuplicateGroupSection(group)
                             }
                         }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .listStyle(.inset)
 
                 let selectedCount = store.photoDuplicateGroups.reduce(0) { $0 + $1.selectedCount }
                 let selectedBytes = store.photoDuplicateGroups.reduce(0) { $0 + $1.reclaimableBytes }
@@ -513,9 +501,40 @@ struct MyClutterView: View {
         }
     }
 
-    private func photoDuplicateCard(photo: Binding<PhotoDuplicateItem>) -> some View {
-        let item = photo.wrappedValue
-        return VStack(alignment: .leading, spacing: 6) {
+    private let photoCardColumns = [
+        GridItem(.adaptive(minimum: 146, maximum: 170), spacing: 12, alignment: .topLeading)
+    ]
+
+    private func photoDuplicateGroupSection(_ group: PhotoDuplicateGroup) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                StatusPill(
+                    text: group.isExactMatch ? "Exact Match" : "Similar",
+                    color: group.isExactMatch ? .red : .orange
+                )
+                Text("\(group.items.count) photos")
+                    .font(.caption.weight(.semibold))
+                if group.allSelected {
+                    StatusPill(text: "All copies selected", color: .orange)
+                } else {
+                    StatusPill(text: "Best kept", color: .green)
+                }
+                Spacer()
+            }
+
+            LazyVGrid(columns: photoCardColumns, alignment: .leading, spacing: 12) {
+                ForEach(group.items) { item in
+                    photoDuplicateCard(item: item, groupID: group.id)
+                }
+            }
+
+            Divider()
+                .padding(.top, 6)
+        }
+    }
+
+    private func photoDuplicateCard(item: PhotoDuplicateItem, groupID: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
                 PhotoAssetThumbnailView(localIdentifier: item.id, size: 128)
                     .frame(width: 128, height: 108)
@@ -529,24 +548,30 @@ struct MyClutterView: View {
                     }
 
                 HStack {
-                    Toggle("", isOn: photo.isSelected)
-                        .toggleStyle(.checkbox)
-                        .labelsHidden()
-                        .padding(5)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { item.isSelected },
+                            set: { _ in store.togglePhotoDuplicateSelection(groupID: groupID, photoID: item.id) }
+                        )
+                    )
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .padding(4)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     Spacer()
                     if item.isFavorite {
                         Image(systemName: "heart.fill")
                             .font(.caption2)
                             .foregroundStyle(.pink)
                             .padding(4)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(.thinMaterial, in: Circle())
                     }
                 }
                 .padding(5)
             }
             .onTapGesture {
-                photo.isSelected.wrappedValue.toggle()
+                store.togglePhotoDuplicateSelection(groupID: groupID, photoID: item.id)
             }
 
             HStack(spacing: 4) {
@@ -809,35 +834,42 @@ private struct PhotoAssetThumbnailView: View {
     let size: CGFloat
     @State private var image: NSImage?
 
+    private var cacheKey: String {
+        "ph:\(localIdentifier):\(Int(size))"
+    }
+
     var body: some View {
+        let displayImage = image ?? ThumbnailCache.shared.image(for: cacheKey)
         Group {
-            if let image {
-                Image(nsImage: image)
+            if let displayImage {
+                Image(nsImage: displayImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
                 Rectangle()
                     .fill(Color.primary.opacity(0.06))
                     .overlay {
-                        ProgressView()
-                            .controlSize(.small)
+                        Image(systemName: "photo")
+                            .font(.title3)
+                            .foregroundStyle(.tertiary)
                     }
             }
         }
         .task(id: localIdentifier) {
-            let key = "ph:\(localIdentifier):\(Int(size))"
+            let key = cacheKey
             if let cached = ThumbnailCache.shared.image(for: key) {
-                self.image = cached
+                if self.image == nil {
+                    self.image = cached
+                }
                 return
             }
             let fetched = await PhotosDuplicateEngine.fetchThumbnail(
                 localIdentifier: localIdentifier,
                 size: CGSize(width: size * 2, height: size * 2)
             )
-            if let fetched {
-                ThumbnailCache.shared.set(fetched, for: key)
-                self.image = fetched
-            }
+            guard !Task.isCancelled, let fetched else { return }
+            ThumbnailCache.shared.set(fetched, for: key)
+            self.image = fetched
         }
     }
 }

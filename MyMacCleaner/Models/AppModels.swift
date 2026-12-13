@@ -297,7 +297,64 @@ nonisolated enum SafetyAdvisor {
     }
 }
 
-// MARK: - Scan Phase
+// MARK: - Scan Phase & Smart Care Flow
+
+enum ToastStyle: Equatable {
+    case success
+    case warning
+    case error
+
+    var systemImage: String {
+        switch self {
+        case .success: "checkmark.circle.fill"
+        case .warning: "exclamationmark.triangle.fill"
+        case .error: "xmark.circle.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .success: .green
+        case .warning: .orange
+        case .error: .red
+        }
+    }
+}
+
+enum SmartCareStep: Equatable {
+    case overview
+    case cleaning
+    case review
+    case done
+}
+
+struct SmartCareCleanProgress: Equatable {
+    var currentItemName: String = ""
+    var currentItemPath: String = ""
+    var currentItemSizeBytes: Int64 = 0
+    var processedCount: Int = 0
+    var totalCount: Int = 0
+    var cleanedCount: Int = 0
+    var cleanedBytes: Int64 = 0
+    var skippedCount: Int = 0
+    var recentlyCleaned: [String] = []
+
+    var fraction: Double {
+        guard totalCount > 0 else { return 0 }
+        return min(1.0, Double(processedCount) / Double(totalCount))
+    }
+}
+
+nonisolated struct CleanFailureItem: Identifiable, Hashable, Sendable {
+    let id: String // url.path
+    let name: String
+    let url: URL
+    let sizeBytes: Int64
+    let reason: String
+    let permissionHint: String
+    let requiresFullDiskAccess: Bool
+    let requiresAdmin: Bool
+}
 
 enum ScanPhase: Equatable {
     case idle
@@ -310,6 +367,13 @@ enum ScanPhase: Equatable {
     var isBusy: Bool {
         switch self {
         case .scanning, .cleaning: true
+        default: false
+        }
+    }
+
+    var hasResults: Bool {
+        switch self {
+        case .completed, .cleaned: true
         default: false
         }
     }
@@ -802,27 +866,19 @@ final class AppSettings {
     }
 
     func addIgnoredPath(_ path: String) {
-        let normalized = (path as NSString).expandingTildeInPath
-        guard !normalized.isEmpty, !ignoredPaths.contains(normalized) else { return }
-        ignoredPaths.append(normalized)
+        if !ignoredPaths.contains(path) {
+            ignoredPaths.append(path)
+        }
     }
 
     func removeIgnoredPath(_ path: String) {
         ignoredPaths.removeAll { $0 == path }
     }
 
-    func isIgnored(_ url: URL) -> Bool {
-        let path = url.standardizedFileURL.path
-        return ignoredPaths.contains { ignored in
-            let stdIgnored = URL(fileURLWithPath: ignored).standardizedFileURL.path
-            return path == stdIgnored || path.hasPrefix(stdIgnored + "/")
-        }
-    }
-
     func addCustomPurgeRoot(_ path: String) {
-        let normalized = (path as NSString).expandingTildeInPath
-        guard !normalized.isEmpty, !customPurgeRoots.contains(normalized) else { return }
-        customPurgeRoots.append(normalized)
+        if !customPurgeRoots.contains(path) {
+            customPurgeRoots.append(path)
+        }
     }
 
     func removeCustomPurgeRoot(_ path: String) {
