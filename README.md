@@ -11,7 +11,7 @@
 
   <p>
     <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest">
-      <img src="https://img.shields.io/github/v/release/saicharanchillal/MyMacCleaner?label=Download&color=007AFF" alt="Latest Release">
+      <img src="https://img.shields.io/github/v/release/saicharanchillal/MyMacCleaner?label=Download&color=007AFF&cacheSeconds=300" alt="Latest Release">
     </a>
     <img src="https://img.shields.io/badge/macOS-15.0%2B-000000?logo=apple&logoColor=white" alt="macOS 15+">
     <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
@@ -57,7 +57,7 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 
 ## Installation
 
-1. Download **`MyMacCleaner-1.0.0.dmg`** from [GitHub Releases](https://github.com/saicharanchillal/MyMacCleaner/releases/latest).
+1. Download the latest **`MyMacCleaner-*.dmg`** from [GitHub Releases](https://github.com/saicharanchillal/MyMacCleaner/releases/latest).
 2. Open the DMG and drag **MyMacCleaner** into **Applications**.
 3. **First launch (unsigned open-source build):**
    macOS Gatekeeper may show an *"unidentified developer"* prompt on first open because this build is ad-hoc signed.
@@ -69,9 +69,9 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 
 ## Features
 
-- **Smart Care**: One-click health overview and scan summary across Cleanup, Protection, Performance, Applications, and My Clutter.
+- **Smart Care**: Unified health overview with a 4-stage animated cleaning flow (Overview → Live Cleaning → Review & Permissions → Done), exact permission diagnostics (`Full Disk Access`, `Admin Approval`, `App In Use`, `System Protected`), retry/exclude controls, and inline Project Build Artifacts review.
 - **Cleanup**: Scans System Junk, Coding &amp; Dev Junk (Xcode DerivedData/Archives/Previews, SwiftPM, npm, Yarn, pnpm, pip, Cargo, Go, Gradle, Maven, Docker, Playwright, Puppeteer, etc.), Terminal &amp; Shell junk, AI tool caches, Mail Attachments, Trash, and Project Artifacts (`node_modules`, `.next`, `.build`, `target`, `.venv`, `Pods`, `vendor`), with Safety Recommendations (`Safe` / `Review` / `Keep`).
-- **Protection**: Heuristic LaunchAgents/LaunchDaemons inspection, browser privacy trace cleanup, and quick links to macOS Privacy &amp; Security permissions.
+- **Protection**: Heuristic LaunchAgents/LaunchDaemons inspection with scanned-item counts and timestamps, browser privacy trace cleanup, and quick links to macOS Privacy &amp; Security permissions.
 - **Performance**: Live CPU &amp; Memory sparkline charts (Swift Charts), memory/system maintenance tasks, and Login &amp; Background Items overview.
 - **Applications**: Complete App Uninstaller (removes associated user/system files, containers, preferences, launch agents, and receipts with admin prompt when needed), Reset App, orphaned leftovers finder, and Homebrew updates check.
 - **My Clutter**:
@@ -92,7 +92,7 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 
 - Files are moved to **Trash** by default (configurable in **Settings**).
 - Duplicate photos removed from Apple Photos are moved to **Recently Deleted** (recoverable for 30 days).
-- Direct filesystem scans explicitly skip `.photoslibrary` packages and core system paths.
+- Direct filesystem scans explicitly skip `.photoslibrary` packages and core system paths, and built-in self-protection prevents MyMacCleaner from ever deleting its own running `.app` bundle or `DerivedData` folder.
 
 ## Requirements
 
@@ -111,11 +111,11 @@ Select the **`MyMacCleaner`** scheme and **My Mac**, then press `⌘R`.
 
 ## Publishing New Releases
 
-This repo includes [`.github/workflows/release.yml`](.github/workflows/release.yml). Pushing any version tag (`v1.0.1`, `v1.1.0`, etc.) automatically builds a Release `.app`, packages a `.dmg`, and publishes it on GitHub Releases:
+This repo includes [`.github/workflows/release.yml`](.github/workflows/release.yml). Pushing any version tag (`v1.0.3`, `v1.1.0`, etc.) automatically builds a Release `.app`, packages a `.dmg`, and publishes it on GitHub Releases:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 ## License
