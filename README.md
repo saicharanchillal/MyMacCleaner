@@ -1,35 +1,67 @@
-# MyMacCleaner
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/icon-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/icon-light.png">
+    <img alt="MyMacCleaner App Icon" src="docs/assets/icon-light.png" width="128" height="128">
+  </picture>
 
-A native macOS SwiftUI utility for cleaning junk files, uninstalling apps completely, managing startup items, visualizing disk usage, and finding duplicate files & photos.
+  <h1>MyMacCleaner</h1>
 
-Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with clean material fallbacks on macOS 15). Includes automatic **Light & Dark Mode** app icons.
+  <p><strong>Native macOS SwiftUI cleaner, complete app uninstaller, system monitor, and duplicate file &amp; Photos finder with Liquid Glass UI.</strong></p>
+
+  <p>
+    <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest">
+      <img src="https://img.shields.io/github/v/release/saicharanchillal/MyMacCleaner?label=Download&color=007AFF" alt="Latest Release">
+    </a>
+    <img src="https://img.shields.io/badge/macOS-15.0%2B-000000?logo=apple&logoColor=white" alt="macOS 15+">
+    <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+    <a href="LICENSE">
+      <img src="https://img.shields.io/github/license/saicharanchillal/MyMacCleaner?color=green" alt="MIT License">
+    </a>
+  </p>
+
+  <p>
+    <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest"><strong>⬇ Download Latest DMG</strong></a>
+    &nbsp;·&nbsp;
+    <a href="#features">Features</a>
+    &nbsp;·&nbsp;
+    <a href="#installation">Installation</a>
+    &nbsp;·&nbsp;
+    <a href="#build-from-source">Build from Source</a>
+  </p>
+</div>
+
+---
+
+Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with clean material fallbacks on macOS 15), plus automatic **Light &amp; Dark Mode** Dock icons that follow your macOS appearance setting.
+
+## Installation
+
+1. Download **`MyMacCleaner-1.0.0.dmg`** from [GitHub Releases](https://github.com/saicharanchillal/MyMacCleaner/releases/latest).
+2. Open the DMG and drag **MyMacCleaner** into **Applications**.
+3. **First launch (unsigned open-source build):**
+   macOS Gatekeeper may show an *"unidentified developer"* prompt on first open because this build is ad-hoc signed.
+   - Try opening **MyMacCleaner** once, then go to **System Settings → Privacy &amp; Security** and click **Open Anyway**.
+   - Or run this once in Terminal:
+     ```bash
+     xattr -cr /Applications/MyMacCleaner.app
+     ```
 
 ## Features
 
 - **Smart Care**: One-click health overview and scan summary across Cleanup, Protection, Performance, Applications, and My Clutter.
-- **Cleanup**: Scans System Junk, Coding & Dev Junk (Xcode DerivedData/Archives/Previews, SwiftPM, npm, Yarn, pnpm, pip, Cargo, Go, Gradle, Maven, Docker, Playwright, Puppeteer, etc.), Terminal & Shell junk, AI tool caches, Mail Attachments, Trash, and Project Artifacts (`node_modules`, `.next`, `.build`, `target`, `.venv`, `Pods`, `vendor`), with Safety Recommendations (`Safe` / `Review` / `Keep`).
-- **Protection**: Heuristic LaunchAgents/LaunchDaemons inspection, browser privacy trace cleanup, and quick links to macOS Privacy & Security permissions.
-- **Performance**: Live CPU & Memory charts (Swift Charts), memory/system maintenance tasks, and Login & Background Items overview.
+- **Cleanup**: Scans System Junk, Coding &amp; Dev Junk (Xcode DerivedData/Archives/Previews, SwiftPM, npm, Yarn, pnpm, pip, Cargo, Go, Gradle, Maven, Docker, Playwright, Puppeteer, etc.), Terminal &amp; Shell junk, AI tool caches, Mail Attachments, Trash, and Project Artifacts (`node_modules`, `.next`, `.build`, `target`, `.venv`, `Pods`, `vendor`), with Safety Recommendations (`Safe` / `Review` / `Keep`).
+- **Protection**: Heuristic LaunchAgents/LaunchDaemons inspection, browser privacy trace cleanup, and quick links to macOS Privacy &amp; Security permissions.
+- **Performance**: Live CPU &amp; Memory sparkline charts (Swift Charts), memory/system maintenance tasks, and Login &amp; Background Items overview.
 - **Applications**: Complete App Uninstaller (removes associated user/system files, containers, preferences, launch agents, and receipts with admin prompt when needed), Reset App, orphaned leftovers finder, and Homebrew updates check.
 - **My Clutter**:
-  - **Large & Old Files** & **Downloads** cleanup.
+  - **Large &amp; Old Files** &amp; **Downloads** cleanup.
   - **Exact Mac Duplicates**: Two-stage hash with full SHA-256 verification, inline image thumbnails, `Auto-Select Dupes` (keeps original), and all-copies-selected safeguards.
-  - **Photos App Duplicates (PhotoKit)**: On-device perceptual hashing (dHash) finds exact and visually similar duplicate photos inside Apple's Photos library, ranks the best copy to keep (`Favorite` → highest resolution → largest size → oldest date), shows thumbnail cards, and moves selected duplicates safely to **Recently Deleted**.
+  - **Photos App Duplicates (PhotoKit)**: On-device perceptual hashing (dHash) finds exact and visually similar duplicate photos inside Apple's Photos library, ranks the best copy to keep (`Favorite` → highest resolution → largest size → oldest date), displays thumbnail cards, and moves selected duplicates safely to **Recently Deleted**.
   - **Mac Folder Similar Images**, **Empty Folders**, and **AI Caches**.
-- **Space Lens**: Interactive disk usage treemap with breadcrumb navigation and hover readouts.
-- **Cloud Cleanup & Tools**: Quick overview of cloud storage caches, system utilities, and grouped macOS Settings.
+- **Space Lens**: Interactive disk usage treemap with breadcrumb navigation and live hover readouts.
+- **Cloud Cleanup &amp; Tools**: Quick overview of cloud storage caches, system utilities, and grouped macOS Settings.
 - **Menu Bar Monitor**: Live health, storage, memory, CPU, battery, and network popover.
-
-## Requirements
-
-- macOS 15.0 or later (Liquid Glass styling enabled automatically on macOS 26+)
-- Xcode 26 or later (Swift 6)
-
-## Getting Started
-
-1. Open `MyMacCleaner.xcodeproj` in Xcode.
-2. Select the `MyMacCleaner` scheme and **My Mac** run destination.
-3. Build and run (`⌘R`).
 
 ## Permissions
 
@@ -41,3 +73,31 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 - Files are moved to **Trash** by default (configurable in **Settings**).
 - Duplicate photos removed from Apple Photos are moved to **Recently Deleted** (recoverable for 30 days).
 - Direct filesystem scans explicitly skip `.photoslibrary` packages and core system paths.
+
+## Requirements
+
+- macOS 15.0 or later (Liquid Glass enabled automatically on macOS 26+)
+- Xcode 26 or later (Swift 6) to build from source
+
+## Build from Source
+
+```bash
+git clone https://github.com/saicharanchillal/MyMacCleaner.git
+cd MyMacCleaner
+open MyMacCleaner.xcodeproj
+```
+
+Select the **`MyMacCleaner`** scheme and **My Mac**, then press `⌘R`.
+
+## Publishing New Releases
+
+This repo includes [`.github/workflows/release.yml`](.github/workflows/release.yml). Pushing any version tag (`v1.0.1`, `v1.1.0`, etc.) automatically builds a Release `.app`, packages a `.dmg`, and publishes it on GitHub Releases:
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
