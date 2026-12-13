@@ -54,7 +54,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-github-release@v2
+        uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.DMG_PATH }}
           generate_release_notes: true
