@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProtectionView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @State private var activeTab = 0
 
     var body: some View {

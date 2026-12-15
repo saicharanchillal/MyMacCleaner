@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SpaceLensView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @State private var hoveredID: String?
 
     private let palette: [Color] = [

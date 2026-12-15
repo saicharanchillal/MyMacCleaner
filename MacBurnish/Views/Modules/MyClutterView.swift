@@ -5,7 +5,7 @@ import AppKit
 #endif
 
 struct MyClutterView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @State private var activeCategory: ClutterCategory = .largeAndOld
     @State private var photosSource: PhotosSource = .photosApp
     @State private var photoMatchFilter: PhotoMatchFilter = .all
@@ -398,7 +398,7 @@ struct MyClutterView: View {
             NativeEmptyStateView(
                 systemImage: "lock.shield",
                 title: "Photos Access Required",
-                message: "Enable Photos access for MyMacCleaner in System Settings → Privacy & Security → Photos to scan your library.",
+                message: "Enable Photos access for MacBurnish in System Settings → Privacy & Security → Photos to scan your library.",
                 buttonTitle: "Open Privacy Settings",
                 action: {
                     MacActions.openURL("x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")

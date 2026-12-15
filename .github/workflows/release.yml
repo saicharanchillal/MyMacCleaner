@@ -20,8 +20,8 @@ jobs:
       - name: Build Release App
         run: |
           xcodebuild \
-            -project MyMacCleaner.xcodeproj \
-            -scheme MyMacCleaner \
+            -project MacBurnish.xcodeproj \
+            -scheme MacBurnish \
             -configuration Release \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="-" \
@@ -35,16 +35,16 @@ jobs:
           if [ -z "$VERSION" ] || [ "$GITHUB_REF_TYPE" != "tag" ]; then
             VERSION="dev"
           fi
-          APP_PATH="build/DerivedData/Build/Products/Release/MyMacCleaner.app"
+          APP_PATH="build/DerivedData/Build/Products/Release/MacBurnish.app"
           DMG_DIR="build/dmg-root"
-          DMG_PATH="build/MyMacCleaner-${VERSION}.dmg"
+          DMG_PATH="build/MacBurnish-${VERSION}.dmg"
 
           mkdir -p "$DMG_DIR"
           cp -R "$APP_PATH" "$DMG_DIR/"
           ln -s /Applications "$DMG_DIR/Applications"
 
           hdiutil create \
-            -volname "MyMacCleaner" \
+            -volname "MacBurnish" \
             -srcfolder "$DMG_DIR" \
             -ov \
             -format UDZO \

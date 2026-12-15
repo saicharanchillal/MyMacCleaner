@@ -1,11 +1,11 @@
 import SwiftUI
 
 @main
-struct MyMacCleanerApp: App {
-    @State private var store = PureMacStore()
+struct MacBurnishApp: App {
+    @State private var store = MacBurnishStore()
 
     var body: some Scene {
-        WindowGroup("MyMacCleaner", id: "main") {
+        WindowGroup("MacBurnish", id: "main") {
             ContentView(store: store)
                 .frame(minWidth: 980, minHeight: 660)
         }
@@ -32,7 +32,7 @@ struct MyMacCleanerApp: App {
         #endif
 
         #if os(macOS)
-        MenuBarExtra("MyMacCleaner", systemImage: "gauge.with.dots.needle.67percent") {
+        MenuBarExtra("MacBurnish", systemImage: "gauge.with.dots.needle.67percent") {
             MenuBarMonitorView(store: store)
         }
         .menuBarExtraStyle(.window)

@@ -2,26 +2,26 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/icon-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/icon-light.png">
-    <img alt="MyMacCleaner App Icon" src="docs/assets/icon-light.png" width="128" height="128">
+    <img alt="MacBurnish App Icon" src="docs/assets/icon-light.png" width="128" height="128">
   </picture>
 
-  <h1>MyMacCleaner</h1>
+  <h1>MacBurnish</h1>
 
   <p><strong>Native macOS SwiftUI cleaner, complete app uninstaller, system monitor, and duplicate file &amp; Photos finder with Liquid Glass UI.</strong></p>
 
   <p>
-    <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest">
-      <img src="https://img.shields.io/github/v/release/saicharanchillal/MyMacCleaner?label=Download&color=007AFF&cacheSeconds=300" alt="Latest Release">
+    <a href="https://github.com/saicharanchillal/MacBurnish/releases/latest">
+      <img src="https://img.shields.io/github/v/release/saicharanchillal/MacBurnish?label=Download&color=007AFF&cacheSeconds=300" alt="Latest Release">
     </a>
     <img src="https://img.shields.io/badge/macOS-15.0%2B-000000?logo=apple&logoColor=white" alt="macOS 15+">
     <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
     <a href="LICENSE">
-      <img src="https://img.shields.io/github/license/saicharanchillal/MyMacCleaner?color=green" alt="MIT License">
+      <img src="https://img.shields.io/github/license/saicharanchillal/MacBurnish?color=green" alt="MIT License">
     </a>
   </p>
 
   <p>
-    <a href="https://github.com/saicharanchillal/MyMacCleaner/releases/latest"><strong>⬇ Download Latest DMG</strong></a>
+    <a href="https://github.com/saicharanchillal/MacBurnish/releases/latest"><strong>⬇ Download Latest DMG</strong></a>
     &nbsp;·&nbsp;
     <a href="#screenshots">Screenshots</a>
     &nbsp;·&nbsp;
@@ -43,7 +43,7 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/smart-care-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/smart-care-light.png">
-    <img alt="MyMacCleaner Smart Care Dashboard" src="docs/assets/smart-care-light.png" width="100%">
+    <img alt="MacBurnish Smart Care Dashboard" src="docs/assets/smart-care-light.png" width="100%">
   </picture>
 </p>
 
@@ -57,14 +57,14 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 
 ## Installation
 
-1. Download the latest **`MyMacCleaner-*.dmg`** from [GitHub Releases](https://github.com/saicharanchillal/MyMacCleaner/releases/latest).
-2. Open the DMG and drag **MyMacCleaner** into **Applications**.
+1. Download the latest **`MacBurnish-*.dmg`** from [GitHub Releases](https://github.com/saicharanchillal/MacBurnish/releases/latest).
+2. Open the DMG and drag **MacBurnish** into **Applications**.
 3. **First launch (unsigned open-source build):**
    macOS Gatekeeper may show an *"unidentified developer"* prompt on first open because this build is ad-hoc signed.
-   - Try opening **MyMacCleaner** once, then go to **System Settings → Privacy &amp; Security** and click **Open Anyway**.
+   - Try opening **MacBurnish** once, then go to **System Settings → Privacy &amp; Security** and click **Open Anyway**.
    - Or run this once in Terminal:
      ```bash
-     xattr -cr /Applications/MyMacCleaner.app
+     xattr -cr /Applications/MacBurnish.app
      ```
 
 ## Features
@@ -92,7 +92,7 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 
 - Files are moved to **Trash** by default (configurable in **Settings**).
 - Duplicate photos removed from Apple Photos are moved to **Recently Deleted** (recoverable for 30 days).
-- Direct filesystem scans explicitly skip `.photoslibrary` packages and core system paths, and built-in self-protection prevents MyMacCleaner from ever deleting its own running `.app` bundle or `DerivedData` folder.
+- Direct filesystem scans explicitly skip `.photoslibrary` packages and core system paths, and built-in self-protection prevents MacBurnish from ever deleting its own running `.app` bundle or `DerivedData` folder.
 
 ## Requirements
 
@@ -102,12 +102,12 @@ Designed with Apple's native UI language and **Liquid Glass** on macOS 26+ (with
 ## Build from Source
 
 ```bash
-git clone https://github.com/saicharanchillal/MyMacCleaner.git
-cd MyMacCleaner
-open MyMacCleaner.xcodeproj
+git clone https://github.com/saicharanchillal/MacBurnish.git
+cd MacBurnish
+open MacBurnish.xcodeproj
 ```
 
-Select the **`MyMacCleaner`** scheme and **My Mac**, then press `⌘R`.
+Select the **`MacBurnish`** scheme and **My Mac**, then press `⌘R`.
 
 ## Publishing New Releases
 

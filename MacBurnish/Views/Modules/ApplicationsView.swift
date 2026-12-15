@@ -4,7 +4,7 @@ import AppKit
 #endif
 
 struct ApplicationsView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @State private var activeTab = 0
     @State private var searchText = ""
     @State private var selectedAppID: String?

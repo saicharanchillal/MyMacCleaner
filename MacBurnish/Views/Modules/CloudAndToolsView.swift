@@ -6,7 +6,7 @@ import AppKit
 // MARK: - Cloud Cleanup
 
 struct CloudCleanupView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
 
     var body: some View {
         VStack(spacing: 0) {
@@ -96,7 +96,7 @@ struct CloudCleanupView: View {
 // MARK: - Tools
 
 struct MyToolsView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
 
     var body: some View {
         ScrollView {
@@ -169,7 +169,7 @@ struct MyToolsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(store.cliInstalledPath != nil ? "CLI Installed" : "Optional CLI Tool")
                                 .font(.callout.weight(.semibold))
-                            Text(store.cliInstalledPath ?? "No MyMacCleaner command-line binary detected in PATH.")
+                            Text(store.cliInstalledPath ?? "No MacBurnish command-line binary detected in PATH.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -216,8 +216,8 @@ struct MyToolsView: View {
 
 // MARK: - Settings (Native macOS Grouped Form)
 
-struct PureMacSettingsView: View {
-    @Bindable var store: PureMacStore
+struct MacBurnishSettingsView: View {
+    @Bindable var store: MacBurnishStore
     @State private var newIgnorePath = ""
     @State private var newPurgeRoot = ""
     @State private var hasFullDiskAccess = MacActions.checkFullDiskAccess()
@@ -329,7 +329,7 @@ struct PureMacSettingsView: View {
                     }
                 }
                 if !hasFullDiskAccess {
-                    Text("macOS does not auto-add apps to Full Disk Access. Click + in System Settings or drag MyMacCleaner.app from Finder into the list (especially when running from Xcode DerivedData).")
+                    Text("macOS does not auto-add apps to Full Disk Access. Click + in System Settings or drag MacBurnish.app from Finder into the list (especially when running from Xcode DerivedData).")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -355,8 +355,8 @@ struct PureMacSettingsView: View {
     }
 
     private var appVersionText: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.4"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "5"
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "6"
         return "\(short) (\(build))"
     }
 }

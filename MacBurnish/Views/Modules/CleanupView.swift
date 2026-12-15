@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct CleanupView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @State private var searchText = ""
     @State private var showPurgeTab = false
     @State private var safetyFilter: SafetyFilter = .all

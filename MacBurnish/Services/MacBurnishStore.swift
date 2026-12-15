@@ -3,7 +3,7 @@ import SwiftUI
 import Observation
 
 @Observable
-final class PureMacStore {
+final class MacBurnishStore {
     var settings = AppSettings()
     let monitor = SystemMonitor()
 
@@ -128,7 +128,7 @@ final class PureMacStore {
     var cloudPhase: ScanPhase = .idle
     var cloudProviders: [CloudProviderSummary] = []
 
-    // MyMacCleaner CLI Companion
+    // MacBurnish CLI Companion
     var cliInstalledPath: String? = nil
 
     // MARK: - Computed Totals
@@ -193,7 +193,7 @@ final class PureMacStore {
     }
 
     func refreshCLIStatus() {
-        cliInstalledPath = ShellRunner.findExecutable(named: "mymaccleaner") ?? ShellRunner.findExecutable(named: "mmc")
+        cliInstalledPath = ShellRunner.findExecutable(named: "macburnish")
     }
 
     func showToast(_ message: String, style: ToastStyle = .success) {

@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AA0000000000000000000050"
-               BuildableName = "MyMacCleaner.app"
-               BlueprintName = "MyMacCleaner"
-               ReferencedContainer = "container:MyMacCleaner.xcodeproj">
+               BuildableName = "MacBurnish.app"
+               BlueprintName = "MacBurnish"
+               ReferencedContainer = "container:MacBurnish.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -38,9 +38,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "AA0000000000000000000050"
-            BuildableName = "MyMacCleaner.app"
-            BlueprintName = "MyMacCleaner"
-            ReferencedContainer = "container:MyMacCleaner.xcodeproj">
+            BuildableName = "MacBurnish.app"
+            BlueprintName = "MacBurnish"
+            ReferencedContainer = "container:MacBurnish.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>

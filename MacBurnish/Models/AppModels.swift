@@ -251,7 +251,7 @@ nonisolated enum SafetyAdvisor {
         if app.isRunning {
             return SafetyAssessment(
                 level: .caution,
-                reason: "Currently running. MyMacCleaner will quit it before uninstalling or resetting."
+                reason: "Currently running. MacBurnish will quit it before uninstalling or resetting."
             )
         }
         if app.requiresAdminForAnySelected {
@@ -820,45 +820,45 @@ nonisolated struct CloudProviderSummary: Identifiable, Hashable, Sendable {
 @Observable
 final class AppSettings {
     var moveToTrashByDefault: Bool {
-        didSet { UserDefaults.standard.set(moveToTrashByDefault, forKey: "mymaccleaner.moveToTrash") }
+        didSet { UserDefaults.standard.set(moveToTrashByDefault, forKey: "macburnish.moveToTrash") }
     }
     var purgeAgeThresholdDays: Int {
-        didSet { UserDefaults.standard.set(purgeAgeThresholdDays, forKey: "mymaccleaner.purgeAgeDays") }
+        didSet { UserDefaults.standard.set(purgeAgeThresholdDays, forKey: "macburnish.purgeAgeDays") }
     }
     var largeFileThresholdMB: Int {
-        didSet { UserDefaults.standard.set(largeFileThresholdMB, forKey: "mymaccleaner.largeFileMB") }
+        didSet { UserDefaults.standard.set(largeFileThresholdMB, forKey: "macburnish.largeFileMB") }
     }
     var ignoredPaths: [String] {
-        didSet { UserDefaults.standard.set(ignoredPaths, forKey: "mymaccleaner.ignoredPaths") }
+        didSet { UserDefaults.standard.set(ignoredPaths, forKey: "macburnish.ignoredPaths") }
     }
     var customPurgeRoots: [String] {
-        didSet { UserDefaults.standard.set(customPurgeRoots, forKey: "mymaccleaner.customPurgeRoots") }
+        didSet { UserDefaults.standard.set(customPurgeRoots, forKey: "macburnish.customPurgeRoots") }
     }
     var analyticsEnabled: Bool {
-        didSet { UserDefaults.standard.set(analyticsEnabled, forKey: "mymaccleaner.analyticsEnabled") }
+        didSet { UserDefaults.standard.set(analyticsEnabled, forKey: "macburnish.analyticsEnabled") }
     }
     var lastSmartCareDate: Date? {
-        didSet { UserDefaults.standard.set(lastSmartCareDate, forKey: "mymaccleaner.lastSmartCareDate") }
+        didSet { UserDefaults.standard.set(lastSmartCareDate, forKey: "macburnish.lastSmartCareDate") }
     }
     var totalReclaimedAllTime: Int64 {
-        didSet { UserDefaults.standard.set(Double(totalReclaimedAllTime), forKey: "mymaccleaner.totalReclaimed") }
+        didSet { UserDefaults.standard.set(Double(totalReclaimedAllTime), forKey: "macburnish.totalReclaimed") }
     }
 
     init() {
         let defaults = UserDefaults.standard
-        if defaults.object(forKey: "mymaccleaner.moveToTrash") == nil {
-            defaults.set(true, forKey: "mymaccleaner.moveToTrash")
+        if defaults.object(forKey: "macburnish.moveToTrash") == nil {
+            defaults.set(true, forKey: "macburnish.moveToTrash")
         }
-        self.moveToTrashByDefault = defaults.bool(forKey: "mymaccleaner.moveToTrash")
-        let age = defaults.integer(forKey: "mymaccleaner.purgeAgeDays")
+        self.moveToTrashByDefault = defaults.bool(forKey: "macburnish.moveToTrash")
+        let age = defaults.integer(forKey: "macburnish.purgeAgeDays")
         self.purgeAgeThresholdDays = age > 0 ? age : 7
-        let largeMB = defaults.integer(forKey: "mymaccleaner.largeFileMB")
+        let largeMB = defaults.integer(forKey: "macburnish.largeFileMB")
         self.largeFileThresholdMB = largeMB > 0 ? largeMB : 100
-        self.ignoredPaths = defaults.stringArray(forKey: "mymaccleaner.ignoredPaths") ?? []
-        self.customPurgeRoots = defaults.stringArray(forKey: "mymaccleaner.customPurgeRoots") ?? []
-        self.analyticsEnabled = defaults.bool(forKey: "mymaccleaner.analyticsEnabled")
-        self.lastSmartCareDate = defaults.object(forKey: "mymaccleaner.lastSmartCareDate") as? Date
-        self.totalReclaimedAllTime = Int64(defaults.double(forKey: "mymaccleaner.totalReclaimed"))
+        self.ignoredPaths = defaults.stringArray(forKey: "macburnish.ignoredPaths") ?? []
+        self.customPurgeRoots = defaults.stringArray(forKey: "macburnish.customPurgeRoots") ?? []
+        self.analyticsEnabled = defaults.bool(forKey: "macburnish.analyticsEnabled")
+        self.lastSmartCareDate = defaults.object(forKey: "macburnish.lastSmartCareDate") as? Date
+        self.totalReclaimedAllTime = Int64(defaults.double(forKey: "macburnish.totalReclaimed"))
     }
 
     func addIgnoredPath(_ path: String) {

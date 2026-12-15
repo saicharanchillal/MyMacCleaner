@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SmartCareView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
 
     private let columns = [
         GridItem(.adaptive(minimum: 220, maximum: 340), spacing: 12)
@@ -280,7 +280,7 @@ struct SmartCareView: View {
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("These items require your review or macOS permission before MyMacCleaner removes them.")
+                            Text("These items require your review or macOS permission before MacBurnish removes them.")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -306,7 +306,7 @@ struct SmartCareView: View {
                                 }
                                 .appleGlassButton(prominent: false)
                                 .controlSize(.small)
-                                .help("Drag MyMacCleaner.app into Full Disk Access if it isn't listed")
+                                .help("Drag MacBurnish.app into Full Disk Access if it isn't listed")
 
                                 Button {
                                     MacActions.openFullDiskAccessSettings()

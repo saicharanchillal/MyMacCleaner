@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SidebarView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
 
     var body: some View {
         List(selection: Binding(

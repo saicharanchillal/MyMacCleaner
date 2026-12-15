@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
 
     var body: some View {
         ZStack {
@@ -168,12 +168,12 @@ struct ContentView: View {
         case .myTools:
             MyToolsView(store: store)
         case .settings:
-            PureMacSettingsView(store: store)
+            MacBurnishSettingsView(store: store)
         }
     }
 }
 
 #Preview {
-    ContentView(store: PureMacStore())
+    ContentView(store: MacBurnishStore())
         .frame(width: 1120, height: 740)
 }

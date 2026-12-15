@@ -101,14 +101,14 @@ nonisolated enum SafetyGuard {
     static func removeItem(at url: URL, moveToTrash: Bool) -> Result<Int64, Error> {
         guard !containsRunningApp(url) else {
             return .failure(NSError(
-                domain: "MyMacCleaner.SelfProtect",
+                domain: "MacBurnish.SelfProtect",
                 code: 409,
-                userInfo: [NSLocalizedDescriptionKey: "Skipped because the running MyMacCleaner app is located inside this folder. Install MyMacCleaner to /Applications to clean this folder."]
+                userInfo: [NSLocalizedDescriptionKey: "Skipped because the running MacBurnish app is located inside this folder. Install MacBurnish to /Applications to clean this folder."]
             ))
         }
         guard !isProtected(url) else {
             return .failure(NSError(
-                domain: "MyMacCleaner.Safety",
+                domain: "MacBurnish.Safety",
                 code: 403,
                 userInfo: [NSLocalizedDescriptionKey: "Protected system path cannot be removed: \(url.path)"]
             ))
@@ -152,9 +152,9 @@ nonisolated enum SafetyGuard {
         }()
 
         // Self-protection: never delete the currently running app bundle
-        if nsError.domain == "MyMacCleaner.SelfProtect" {
+        if nsError.domain == "MacBurnish.SelfProtect" {
             return (
-                reason: "Skipped because MyMacCleaner is currently running from inside this folder. Move MyMacCleaner.app to /Applications to clean all DerivedData safely.",
+                reason: "Skipped because MacBurnish is currently running from inside this folder. Move MacBurnish.app to /Applications to clean all DerivedData safely.",
                 permissionHint: "Running App",
                 requiresFullDiskAccess: false,
                 requiresAdmin: false
@@ -162,7 +162,7 @@ nonisolated enum SafetyGuard {
         }
 
         // Safety guard block
-        if nsError.domain == "MyMacCleaner.Safety" {
+        if nsError.domain == "MacBurnish.Safety" {
             return (
                 reason: "Blocked by safety guard because this is a protected macOS path.",
                 permissionHint: "System Protected",
@@ -182,7 +182,7 @@ nonisolated enum SafetyGuard {
 
         if isTCCLocation && (posixCode == 1 || lowerDesc.contains("not permitted") || lowerDesc.contains("permission") || nsError.code == NSFileWriteNoPermissionError) {
             return (
-                reason: "macOS blocked access to this protected user data folder. Grant Full Disk Access to MyMacCleaner in System Settings, then retry.",
+                reason: "macOS blocked access to this protected user data folder. Grant Full Disk Access to MacBurnish in System Settings, then retry.",
                 permissionHint: "Full Disk Access",
                 requiresFullDiskAccess: true,
                 requiresAdmin: false

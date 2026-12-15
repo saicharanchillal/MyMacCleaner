@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MenuBarMonitorView: View {
-    @Bindable var store: PureMacStore
+    @Bindable var store: MacBurnishStore
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -13,7 +13,7 @@ struct MenuBarMonitorView: View {
                     size: 28
                 )
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("MyMacCleaner")
+                    Text("MacBurnish")
                         .font(.headline)
                     Text("Health \(store.monitor.healthScore)/100 · \(store.monitor.thermalLabel)")
                         .font(.caption)
